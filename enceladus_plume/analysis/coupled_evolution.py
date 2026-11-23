@@ -22,7 +22,8 @@ _trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))
 ap = argparse.ArgumentParser()
 ap.add_argument("--L", type=float, default=10.0); ap.add_argument("--dw", type=float, default=5.4)
 ap.add_argument("--mu", type=float, default=0.3, help="shear: friction coefficient at the wall contact"); ap.add_argument("--sigma-tide", type=float, default=0.1, help="shear: tidal normal stress across the crack [MPa]")
-ap.add_argument("--slip", type=float, default=0.5, help="shear: strike-slip displacement per orbit [m]"); ap.add_argument("--eta", type=float, default=1.0, help="shear: fraction of the frictional heat that melts lining"); ap.add_argument("--ctol", type=float, default=0.2, help="shear: the walls are in contact when the gap is within this of the floor gap [mm]")
+ap.add_argument("--slip", type=float, default=0.5, help="shear: strike-slip displacement per orbit [m]"); ap.add_argument("--eta", type=float, default=1.0, help="shear: fraction of the frictional heat that melts lining"); ap.add_argument("--cfrac", type=float, default=0.0, help="shear, force control: the propped walls stay in contact for this fraction of the orbit (0 = displacement control: contact only while the prescribed aperture is within ctol of the lining)"); ap.add_argument("--sigma-c", type=float, default=0.0, help="shear: crushing strength [MPa]; the contact zone spreads to at least F/sigma_c (0 = off)")
+ap.add_argument("--ctol", type=float, default=0.2, help="shear: the walls are in contact when the gap is within this of the floor gap [mm]")
 ap.add_argument("--mech", choices=["crush", "squash", "lidfail", "shear"], default="crush", help="lidfail: where the lining reaches the ceiling the bridged lid fails and falls (lining reset to half the ceiling, the sawtooth mean)")
 ap.add_argument("--init", default=None, help="npz with e/zeta/hist to continue from"); ap.add_argument("--tsaw", type=float, default=10.0, help="cells that would bridge within this many orbits are treated as a sawtooth and do not limit the step")
 ap.add_argument("--dztop", type=float, default=0.1); ap.add_argument("--ngas", type=int, default=500); ap.add_argument("--gfloor", type=float, default=0.5)
@@ -100,12 +101,29 @@ for it in range(it0 + 1, it0 + a.iters + 1):
     shear = np.zeros(len(zeta)); Q_total = a.mu * a.sigma_tide * 1e6 * surface * a.slip     # J per m of crack per orbit
     if a.mech == "shear":
         dzc = np.gradient(zeta); contact_time = 0.0; sig_n = []
-        for j, k in enumerate(sel):
-            C = (wc[k] - 2 * e) <= gfloor + a.ctol * 1e-3        # lining within ctol of bridging: in contact
-            if not C.any(): continue
-            lc = float(dzc[C].sum()); contact_time += dts[j] / P
-            shear[C] += Q_total * (dts[j] / P) / lc                  # J per m^2 of wall pair in this cell
-            sig_n.append(a.sigma_tide * 1e6 * surface / lc)
+        Lc_min = a.sigma_tide * 1e6 * surface / (a.sigma_c * 1e6) if a.sigma_c > 0 else 0.0
+        def spread(C):
+            """Crushing-strength limit: the contact zone cannot be shorter than F / sigma_c; the
+            next-thickest lining cells are pressed into contact."""
+            if Lc_min <= 0 or dzc[C].sum() >= Lc_min: return C
+            C = C.copy()
+            for i in np.argsort(-e):
+                if C[i]: continue
+                C[i] = True
+                if dzc[C].sum() >= Lc_min: break
+            return C
+        if a.cfrac > 0:                                              # force control
+            C = spread((dm - 2 * e) <= gfloor + a.ctol * 1e-3)
+            if C.any():
+                lc = float(dzc[C].sum()); contact_time = a.cfrac
+                shear[C] += Q_total * a.cfrac / lc; sig_n.append(a.sigma_tide * 1e6 * surface / lc)
+        else:                                                        # displacement control
+            for j, k in enumerate(sel):
+                C = (wc[k] - 2 * e) <= gfloor + a.ctol * 1e-3        # lining within ctol of bridging: in contact
+                if not C.any(): continue
+                C = spread(C); lc = float(dzc[C].sum()); contact_time += dts[j] / P
+                shear[C] += Q_total * (dts[j] / P) / lc                  # J per m^2 of wall pair in this cell
+                sig_n.append(a.sigma_tide * 1e6 * surface / lc)
         shear = a.eta * shear / (2 * Lf)                             # kg per wall per orbit (per wall area)
         sig_n_max = max(sig_n) / 1e6 if sig_n else 0.0
     rate = (dep - melt - shear) / RHO_ICE               # m per wall per orbit
