@@ -23,6 +23,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--L", type=float, default=10.0); ap.add_argument("--dw", type=float, default=5.4)
 ap.add_argument("--mu", type=float, default=0.3, help="shear: friction coefficient at the wall contact"); ap.add_argument("--sigma-tide", type=float, default=0.1, help="shear: tidal normal stress across the crack [MPa]")
 ap.add_argument("--slip", type=float, default=0.5, help="shear: strike-slip displacement per orbit [m]"); ap.add_argument("--eta", type=float, default=1.0, help="shear: fraction of the frictional heat that melts lining"); ap.add_argument("--cfrac", type=float, default=0.0, help="shear, force control: the propped walls stay in contact for this fraction of the orbit (0 = displacement control: contact only while the prescribed aperture is within ctol of the lining)"); ap.add_argument("--sigma-c", type=float, default=0.0, help="shear: crushing strength [MPa]; the contact zone spreads to at least F/sigma_c (0 = off)")
+ap.add_argument("--lidtop", type=float, default=0.0, help="with --mech shear: within this depth of the mouth (vacuum above), a bridging lid fails and falls (lidfail rule) instead of being crushed [m]")
 ap.add_argument("--ctol", type=float, default=0.2, help="shear: the walls are in contact when the gap is within this of the floor gap [mm]")
 ap.add_argument("--mech", choices=["crush", "squash", "lidfail", "shear"], default="crush", help="lidfail: where the lining reaches the ceiling the bridged lid fails and falls (lining reset to half the ceiling, the sawtooth mean)")
 ap.add_argument("--init", default=None, help="npz with e/zeta/hist to continue from"); ap.add_argument("--tsaw", type=float, default=10.0, help="cells that would bridge within this many orbits are treated as a sawtooth and do not limit the step")
@@ -129,11 +130,17 @@ for it in range(it0 + 1, it0 + a.iters + 1):
     rate = (dep - melt - shear) / RHO_ICE               # m per wall per orbit
     free = (e < e_max - 1e-6) | (rate < 0)
     if a.mech == "lidfail": free = free & (e + np.clip(rate, 0, None) * a.tsaw < e_max)   # sawtooth cells do not limit the step
+    if a.mech == "shear" and a.lidtop > 0: free = free & ~(((surface - zeta) <= a.lidtop) & (e + np.clip(rate, 0, None) * a.tsaw >= e_max))
     rmax = float(np.max(np.abs(rate[free]))) if free.any() else 1e-9
     cycles = float(np.clip(a.demax * 1e-3 / max(rmax, 1e-12), 1.0, 50.0))
     e_new = np.clip(e + rate * cycles, 0.0, None)
     if a.mech in ("crush", "shear"):
         removed = float(_trapz(np.clip(e_new - e_max, 0, None), zeta)) * RHO_ICE / cycles; e_new = np.minimum(e_new, e_max)
+        if a.mech == "shear" and a.lidtop > 0:                       # lid failure at the lip (vacuum above)
+            top = (surface - zeta) <= a.lidtop
+            over = top & ((e_new + np.clip(rate, 0, None) * 1.0) > e_max)
+            removed += float(_trapz(np.where(over, np.clip(e_new - 0.5 * e_max, 0, None), 0.0), zeta)) * RHO_ICE / cycles
+            e_new = np.where(over, np.minimum(e_new, 0.5 * e_max), e_new)
     elif a.mech == "lidfail":
         over = (e_new + np.clip(rate, 0, None) * 1.0) > e_max        # bridges within the next orbit: sawtooth regime
         removed = float(_trapz(np.where(over, np.clip(e_new - 0.5 * e_max, 0, None), 0.0), zeta)) * RHO_ICE / cycles
