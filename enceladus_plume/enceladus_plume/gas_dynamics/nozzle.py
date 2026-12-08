@@ -13,7 +13,9 @@ mouth and radiated there, 2 sigma (Ts^4 - Te^4) = q.  Ev = -q / (2 Lv) per wall,
 of the lining, no grain nucleation.  The liquid surface evaporates into the bottom
 cell at the Hertz-Knudsen rate with the local back pressure.
 
-Energy: adiabatic (gamma_eff) plus wall exchange, so a sonic throat cools the gas.
+Energy: adiabatic (gamma_eff) plus wall exchange, so a sonic throat cools the gas. Mass entering
+at the liquid surface and mass leaving to the walls carry their enthalpy cp*T (an earlier version
+used cv*T, which cooled the column to ~T_b/gamma).
 """
 from __future__ import annotations
 import numpy as np
@@ -142,12 +144,12 @@ def solve_gas_column(width_fn, Hg, *, Tb=272.6, gamma=1.33, rg=462.83, Lv=2.84e6
             Ev = -q / (2.0 * Lv)                           # per wall area
             S = np.maximum(2.0 * Ev, -0.5 * rho * w / dt)   # kg m^-1 s^-1 per unit z
             S_last = S
-            dU[0] += S; dU[1] += S * v; dU[2] += S * (cv * T + 0.5 * v**2)
+            dU[0] += S; dU[1] += S * v; dU[2] += S * (cp * T + 0.5 * v**2)   # removed mass carries its enthalpy
         else:
             Ev = np.zeros(n); S_last = np.zeros(n)
         # liquid-surface evaporation into the bottom cell (Hertz-Knudsen with back pressure)
         Eb = max(ps_b * kin_b - p[0] / np.sqrt(2 * np.pi * rg * T[0]), 0.0) * w[0]
-        dU[0, 0] += Eb / dz[0]; dU[2, 0] += Eb * cv * Tb / dz[0]
+        dU[0, 0] += Eb / dz[0]; dU[2, 0] += Eb * cp * Tb / dz[0]           # injected mass carries its enthalpy cp*Tb
         U = U + dt * dU
         t += dt; steps += 1
         if steps % check_every == 0:
