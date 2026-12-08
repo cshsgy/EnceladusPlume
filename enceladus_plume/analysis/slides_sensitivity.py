@@ -49,10 +49,10 @@ for prof, col, lab in [(pm, RED, f"surface-approach peak (column {pm['Hg']:.0f} 
     ok = np.isfinite(prof["S"]) & (prof["p"] > 1e-3); dep_ = prof["Hg"] - prof["z"]
     ax.plot(prof["S"][ok], np.clip(dep_[ok], 0.02, None), color=col, lw=2.2, label=lab)
 ax.axvline(1, color=GREY, lw=1, ls=(0, (3, 3))); ax.text(1.1, 0.03, "saturated", color=GREY, fontsize=10, va="top")
-ax.axvspan(10, 1e3, color=AQUA, alpha=0.10); ax.text(12, 0.03, "homogeneous nucleation\n(S > ~10 at ~200 K)", color=AQUA, fontsize=10, va="top")
-ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(200, 0.02); ax.set_xlim(0.1, 1e3); ax.set_xlabel("supersaturation  p / p$_{sat}$(T$_{gas}$)"); ax.set_ylabel("depth below the mouth [m]")
+ax.axvspan(10, 100, color=AQUA, alpha=0.10); ax.text(12, 0.03, "homogeneous nucleation\n(S > ~10 at ~200 K)", color=AQUA, fontsize=10, va="top")
+ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(200, 0.02); ax.set_xlim(0.1, 100); ax.set_xlabel("supersaturation  p / p$_{sat}$(T$_{gas}$)"); ax.set_ylabel("depth below the mouth [m]")
 ax.legend(fontsize=10, loc="lower left", frameon=False); ax.grid(axis="x", color="#eeeeee")
-ax.set_title("the gas is supersaturated only in the last\nmeters below the mouth (adiabatic column)", fontsize=12.5, color=INK2, loc="left")
+ax.set_title("the column stays below saturation, except the\nlast meter at the surface-approach phase (S ≈ 5)", fontsize=12.5, color=INK2, loc="left")
 ax2 = fig.add_axes([0.42, 0.16, 0.26, 0.62])
 E, Dp, O = ev.mean(), dep.mean(), ou.mean()
 cases = [("model\n(no grains)", O, Dp, 0.0)] + [(f"ice/vapor = {f:g}\n(grains taken from\nthe lip deposit)", O, Dp - f * O, f * O) for f in (0.1, 0.4)]
@@ -65,10 +65,10 @@ ax2.set_xticks(range(3)); ax2.set_xticklabels([c[0] for c in cases], fontsize=10
 ax2.set_title(f"budget of the evaporated vapor ({E:.0f} kg/s)", fontsize=12.5, color=INK2, loc="left"); ax2.tick_params(axis="x", length=0)
 ax3 = fig.add_axes([0.72, 0.12, 0.26, 0.70]); ax3.axis("off")
 txt = ("what grains would change\n\n"
-       "• Grains need supersaturation, which the column\n   reaches only at the sonic point and above: in the\n   last ~meter below the mouth and in the plume.\n\n"
-       "• Condensation into grains releases latent heat into\n   the gas (a 10 % condensed fraction warms it by\n   ~150 K), which quenches further nucleation: the\n   grain fraction is self-limited at the 10–40 % seen.\n\n"
-       "• The deep wall budget is untouched: grains can\n   only divert deposit from the lip, where 14 mm/orbit\n   is in play. Taking 10–40 % of the vapor out as\n   grains lengthens the lid-bridging time by the same\n   factor and raises the ice/vapor ratio of the plume;\n   it does not change the attractor or the two peaks.\n\n"
-       "• Grains that hit the lip stick there: a second,\n   geometry-dependent path for the lid, not modeled.")
+       "• Grains need supersaturation. With the wall at the\n   local saturation temperature the column stays\n   below S = 1; only the ~1-m column at the surface-\n   approach phase reaches S ≈ 5 near the sonic point,\n   short of homogeneous nucleation. Grains form in\n   the free expansion above the vent.\n\n"
+       "• Condensing into grains releases latent heat into\n   the gas (10 % condensed warms it by ~150 K) and\n   quenches further nucleation: the grain fraction\n   is self-limited at the 10–40 % observed.\n\n"
+       "• The deep wall budget is untouched: grains can\n   only divert deposit from the lip (14 mm/orbit).\n   Taking 10–40 % of the vapor out as grains\n   lengthens the lid-bridging time by that factor;\n   the attractor and the two peaks are unchanged.\n\n"
+       "• Grains that fall back onto the lip stick there:\n   a second, geometry-dependent path for the\n   lid, not modeled.")
 ax3.add_patch(FancyBboxPatch((0.0, 0.0), 1.0, 1.0, boxstyle="round,pad=0.02,rounding_size=0.03", facecolor="#f6f8fb", edgecolor="none", transform=ax3.transAxes))
-ax3.text(0.04, 0.97, txt, transform=ax3.transAxes, fontsize=10.6, color=INK, va="top", linespacing=1.32)
+ax3.text(0.04, 0.97, txt, transform=ax3.transAxes, fontsize=10.3, color=INK, va="top", linespacing=1.3)
 fig.savefig(os.path.join(OUT, "ice_fraction.png"), dpi=170, facecolor="white"); print("wrote ice_fraction.png")
