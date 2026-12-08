@@ -63,7 +63,7 @@ for i, (lab, o, dp_, g) in enumerate(cases):
     ax2.text(i, o + g + dp_ / 2, f"wall deposit\n{dp_:.0f}", ha="center", va="center", color=INK, fontsize=10)
 ax2.set_xticks(range(3)); ax2.set_xticklabels([c[0] for c in cases], fontsize=10); ax2.set_ylabel("orbit-mean mass flux [kg s$^{-1}$, 500 km]"); ax2.set_ylim(0, E * 1.08)
 ax2.set_title(f"budget of the evaporated vapor ({E:.0f} kg/s)", fontsize=12.5, color=INK2, loc="left"); ax2.tick_params(axis="x", length=0)
-ax3 = fig.add_axes([0.72, 0.12, 0.26, 0.70]); ax3.axis("off")
+ax3 = fig.add_axes([0.72, 0.05, 0.26, 0.79]); ax3.axis("off")
 txt = ("what grains would change\n\n"
        "• Grains need supersaturation. With the wall at the\n   local saturation temperature the column stays\n   below S = 1; only the ~1-m column at the surface-\n   approach phase reaches S ≈ 5 near the sonic point,\n   short of homogeneous nucleation. Grains form in\n   the free expansion above the vent.\n\n"
        "• Condensing into grains releases latent heat into\n   the gas (10 % condensed warms it by ~150 K) and\n   quenches further nucleation: the grain fraction\n   is self-limited at the 10–40 % observed.\n\n"
